@@ -197,9 +197,14 @@ void Kml::WriteKML(const Site &source, const Site &destination) {
         /* Calculate the cosine of the elevation of the
          transmitter as seen at the temp rx point. */
 
-        cos_xmtr_angle =
-            ((rx_alt * rx_alt) + (distance * distance) - (tx_alt * tx_alt)) /
-            (2.0 * rx_alt * distance);
+        /* See PlotPath in elevation_map.cpp: at zero distance this point is
+           the transmitter site itself and the cosine would divide by it. */
+        cos_xmtr_angle = 0.0;
+
+        if (distance != 0.0)
+            cos_xmtr_angle = ((rx_alt * rx_alt) + (distance * distance) -
+                              (tx_alt * tx_alt)) /
+                             (2.0 * rx_alt * distance);
 
         for (x = y, block = 0; x >= 0 && block == 0; x--) {
             distance = 5280.0 * (path.distance[y] - path.distance[x]);

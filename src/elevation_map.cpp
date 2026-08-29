@@ -631,9 +631,17 @@ void ElevationMap::PlotPath(const Site &source, const Site &destination,
             /* Calculate the cosine of the elevation of the
                transmitter as seen at the temp rx point. */
 
-            cos_xmtr_angle = ((rx_alt * rx_alt) + (distance * distance) -
-                              (tx_alt * tx_alt)) /
-                             (2.0 * rx_alt * distance);
+            /* A zero distance means this point is the transmitter site
+               itself, and the cosine below would divide by it. The loop
+               underneath then runs its x == y iteration alone, which
+               settles the point without ever reading cos_xmtr_angle, so no
+               angle has to be formed here. */
+            cos_xmtr_angle = 0.0;
+
+            if (distance != 0.0)
+                cos_xmtr_angle = ((rx_alt * rx_alt) + (distance * distance) -
+                                  (tx_alt * tx_alt)) /
+                                 (2.0 * rx_alt * distance);
 
             for (x = y, block = 0; x >= 0 && block == 0; x--) {
                 distance = 5280.0 * (path.distance[y] - path.distance[x]);
