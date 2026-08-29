@@ -205,6 +205,12 @@ void Kml::WriteKML(const Site &source, const Site &destination) {
             distance = 5280.0 * (path.distance[y] - path.distance[x]);
             test_alt = sr.earthradius + path.elevation[x];
 
+            /* See PlotPath in elevation_map.cpp: at x == y the distance is
+               zero and the cosine would divide by it. Without clutter the
+               receiver is never below its own ground, so nothing blocks. */
+            if (distance == 0.0)
+                continue;
+
             cos_test_angle = ((rx_alt * rx_alt) + (distance * distance) -
                               (test_alt * test_alt)) /
                              (2.0 * rx_alt * distance);

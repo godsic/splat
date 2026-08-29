@@ -642,6 +642,20 @@ void ElevationMap::PlotPath(const Site &source, const Site &destination,
                                           ? path.elevation[x]
                                           : path.elevation[x] + sr.clutter);
 
+                /* At x == y the two points coincide and distance is zero,
+                   so the cosine below would divide by it. The only question
+                   that still has meaning here is whether the receiver sits
+                   inside the clutter layer above its own ground, which the
+                   subtraction answers directly. Computing it as an angle
+                   instead yields 0.0/0.0 for a receiver at 0 AGL, and with
+                   -ffast-math the comparison then blocks every point and
+                   leaves the coverage mask empty. */
+                if (distance == 0.0) {
+                    if (test_alt > rx_alt)
+                        block = 1;
+                    continue;
+                }
+
                 cos_test_angle = ((rx_alt * rx_alt) + (distance * distance) -
                                   (test_alt * test_alt)) /
                                  (2.0 * rx_alt * distance);
