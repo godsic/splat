@@ -631,9 +631,17 @@ void ElevationMap::PlotPath(const Site &source, const Site &destination,
             /* Calculate the cosine of the elevation of the
                transmitter as seen at the temp rx point. */
 
-            cos_xmtr_angle = ((rx_alt * rx_alt) + (distance * distance) -
-                              (tx_alt * tx_alt)) /
-                             (2.0 * rx_alt * distance);
+            /* A zero distance means this point is the transmitter site
+               itself, and the cosine below would divide by it. The loop
+               underneath then runs its x == y iteration alone, which
+               settles the point without ever reading cos_xmtr_angle, so no
+               angle has to be formed here. */
+            cos_xmtr_angle = 0.0;
+
+            if (distance != 0.0)
+                cos_xmtr_angle = ((rx_alt * rx_alt) + (distance * distance) -
+                                  (tx_alt * tx_alt)) /
+                                 (2.0 * rx_alt * distance);
 
             for (x = y, block = 0; x >= 0 && block == 0; x--) {
                 distance = 5280.0 * (path.distance[y] - path.distance[x]);
@@ -641,6 +649,35 @@ void ElevationMap::PlotPath(const Site &source, const Site &destination,
                     sr.earthradius + (path.elevation[x] == 0.0
                                           ? path.elevation[x]
                                           : path.elevation[x] + sr.clutter);
+
+                /* At x == y the two points coincide and distance is zero,
+                   so the cosine below would divide by it. The only question
+                   that still has meaning here is whether the receiver sits
+                   inside the clutter layer above its own ground, which the
+                   subtraction answers directly. Computing it as an angle
+                   instead yields 0.0/0.0 for a receiver at 0 AGL, and with
+                   -ffast-math the comparison then blocks every point and
+                   leaves the coverage mask empty. */
+                if (distance == 0.0) {
+                    if (test_alt > rx_alt)
+                        block = 1;
+                    continue;
+                }
+
+                /* At x == 0 the tested point is the transmitter site itself.
+                   Its distance equals the one cos_xmtr_angle was formed with,
+                   so the comparison below reduces to tx_alt <= test_alt: the
+                   only question left with meaning is whether the ground and
+                   its clutter at the site stand above the antenna. An antenna
+                   resting exactly on that ground is not obstructed by it, yet
+                   the shared >= counts that equality as an obstruction, which
+                   for a transmitter at 0 AGL blocks every point along every
+                   path and leaves the coverage mask empty. */
+                if (x == 0) {
+                    if (test_alt > tx_alt)
+                        block = 1;
+                    continue;
+                }
 
                 cos_test_angle = ((rx_alt * rx_alt) + (distance * distance) -
                                   (test_alt * test_alt)) /
