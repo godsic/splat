@@ -664,6 +664,21 @@ void ElevationMap::PlotPath(const Site &source, const Site &destination,
                     continue;
                 }
 
+                /* At x == 0 the tested point is the transmitter site itself.
+                   Its distance equals the one cos_xmtr_angle was formed with,
+                   so the comparison below reduces to tx_alt <= test_alt: the
+                   only question left with meaning is whether the ground and
+                   its clutter at the site stand above the antenna. An antenna
+                   resting exactly on that ground is not obstructed by it, yet
+                   the shared >= counts that equality as an obstruction, which
+                   for a transmitter at 0 AGL blocks every point along every
+                   path and leaves the coverage mask empty. */
+                if (x == 0) {
+                    if (test_alt > tx_alt)
+                        block = 1;
+                    continue;
+                }
+
                 cos_test_angle = ((rx_alt * rx_alt) + (distance * distance) -
                                   (test_alt * test_alt)) /
                                  (2.0 * rx_alt * distance);
